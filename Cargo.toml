@@ -5,7 +5,7 @@ edition = "2024"
 description = "MarkSync sync server: a Rust rewrite of the xBrowserSync API, wire-compatible with its REST contract."
 license = "MIT"
 repository = "https://github.com/MarkSyncOrg/marksync-server"
-rust-version = "1.88"
+rust-version = "1.94"
 
 [features]
 default = ["sqlite", "mongodb", "tls"]
@@ -24,7 +24,7 @@ percent-encoding = "2"
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite"], optional = true }
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite"], optional = true }
 thiserror = "2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "sync", "time", "io-util"] }
 tracing = "0.1"
