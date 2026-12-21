@@ -17,8 +17,8 @@ tls = ["dep:axum-server"]
 anyhow = "1"
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "tower-log"] }
 axum-server = { version = "0.9", features = ["tls-rustls"], optional = true }
-chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 http-body-util = "0.1"
+jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 mongodb = { version = "3", optional = true }
 percent-encoding = "2"
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] }

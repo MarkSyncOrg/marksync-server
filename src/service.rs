@@ -1,7 +1,7 @@
 //! Business rules of the sync API, mirroring the reference `BookmarksService`,
 //! `InfoService` and `NewSyncLogsService`.
 
-use chrono::{DateTime, Days, Local, SecondsFormat, Utc};
+use jiff::{Timestamp, ZonedDateTime};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -269,7 +269,7 @@ pub fn short_id(id: &str) -> &str {
 }
 
 pub fn now_millis() -> i64 {
-    Utc::now().timestamp_millis()
+    Timestamp::now().as_millisecond()
 }
 
 /// A new `lastUpdated` strictly greater than the previous one, so two writes within the
@@ -280,17 +280,16 @@ fn next_timestamp(previous: i64) -> i64 {
 
 /// JavaScript `Date#toISOString` format: `YYYY-MM-DDTHH:mm:ss.sssZ`.
 pub fn to_iso(millis: i64) -> String {
-    DateTime::<Utc>::from_timestamp_millis(millis).unwrap_or_default().to_rfc3339_opts(SecondsFormat::Millis, true)
+    format!("{:.3}", Timestamp::from_millisecond(millis).unwrap_or_default())
 }
 
 /// Midnight at the start of the next local day, when a client's new-sync count resets.
 fn start_of_tomorrow() -> i64 {
-    let tomorrow = Local::now().date_naive() + Days::new(1);
-    tomorrow
-        .and_hms_opt(0, 0, 0)
-        .and_then(|t| t.and_local_timezone(Local).earliest())
-        .map(|t| t.timestamp_millis())
-        .unwrap_or_else(|| now_millis() + 86_400_000)
+    start_of_next_day(&ZonedDateTime::now()).unwrap_or_else(|_| now_millis() + 86_400_000)
+}
+
+fn start_of_next_day(now: &ZonedDateTime) -> Result<i64, jiff::Error> {
+    Ok(now.tomorrow()?.start_of_day()?.timestamp().as_millisecond())
 }
 
 /// JavaScript truthiness of a JSON value.
@@ -353,6 +352,20 @@ mod tests {
     fn iso_matches_javascript() {
         assert_eq!(to_iso(0), "1970-01-01T00:00:00.000Z");
         assert_eq!(to_iso(1_600_000_000_123), "2020-09-13T12:26:40.123Z");
+    }
+
+    #[test]
+    fn next_day_starts_at_local_midnight() {
+        let zone = jiff::tz::TimeZone::posix("CET-1CEST,M3.5.0,M10.5.0/3").unwrap();
+        let next = |now: &str| {
+            let now: Timestamp = now.parse().unwrap();
+            to_iso(start_of_next_day(&now.to_zoned_datetime(zone.clone())).unwrap())
+        };
+        assert_eq!(next("2026-01-15T22:59:59.999Z"), "2026-01-15T23:00:00.000Z");
+        assert_eq!(next("2026-01-15T23:00:00Z"), "2026-01-16T23:00:00.000Z");
+        // The days on which daylight saving time starts and ends last 23 and 25 hours.
+        assert_eq!(next("2026-03-28T23:00:00Z"), "2026-03-29T22:00:00.000Z");
+        assert_eq!(next("2026-10-24T22:00:00Z"), "2026-10-25T23:00:00.000Z");
     }
 
     #[test]

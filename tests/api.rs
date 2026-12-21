@@ -112,7 +112,7 @@ fn assert_error(res: &TestResponse, status: StatusCode, code: &str) {
 
 fn is_iso_millis(value: &Value) -> bool {
     let s = value.as_str().unwrap_or_default();
-    s.len() == 24 && s.ends_with('Z') && chrono::DateTime::parse_from_rfc3339(s).is_ok() && &s[19..20] == "."
+    s.len() == 24 && s.ends_with('Z') && s.parse::<jiff::Timestamp>().is_ok() && &s[19..20] == "."
 }
 
 #[tokio::test]
