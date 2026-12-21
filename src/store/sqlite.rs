@@ -26,8 +26,6 @@ const SCHEMA: &[&str] = &[
     "CREATE INDEX IF NOT EXISTS new_sync_logs_expires_at ON new_sync_logs (expires_at)",
 ];
 
-const SELECT_COLUMNS: &str = "id, bookmarks, version, last_updated, last_accessed";
-
 pub struct SqliteStore {
     pool: SqlitePool,
 }
@@ -60,7 +58,7 @@ impl SqliteStore {
             .connect_with(options)
             .await
             .with_context(|| format!("unable to open SQLite database {path}"))?;
-        for statement in SCHEMA {
+        for &statement in SCHEMA {
             sqlx::query(statement).execute(&pool).await.context("unable to initialise SQLite schema")?;
         }
         tracing::info!(path, "storage: SQLite");
@@ -82,7 +80,7 @@ impl SqliteStore {
     }
 
     pub async fn find(&self, id: &str) -> Result<Option<SyncRecord>> {
-        let row = sqlx::query(&format!("SELECT {SELECT_COLUMNS} FROM bookmarks WHERE id = ?"))
+        let row = sqlx::query("SELECT id, bookmarks, version, last_updated, last_accessed FROM bookmarks WHERE id = ?")
             .bind(id)
             .fetch_optional(&self.pool)
             .await?;
@@ -90,12 +88,14 @@ impl SqliteStore {
     }
 
     pub async fn touch(&self, id: &str, now: i64) -> Result<Option<SyncRecord>> {
-        let row =
-            sqlx::query(&format!("UPDATE bookmarks SET last_accessed = ? WHERE id = ? RETURNING {SELECT_COLUMNS}"))
-                .bind(now)
-                .bind(id)
-                .fetch_optional(&self.pool)
-                .await?;
+        let row = sqlx::query(
+            "UPDATE bookmarks SET last_accessed = ? WHERE id = ?
+             RETURNING id, bookmarks, version, last_updated, last_accessed",
+        )
+        .bind(now)
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await?;
         row.map(|r| to_record(&r)).transpose()
     }
 
